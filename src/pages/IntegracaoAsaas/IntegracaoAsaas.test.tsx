@@ -11,7 +11,7 @@ jest.mock("../../stores/autentica.store", () => ({
 }));
 const client = http as jest.Mocked<typeof http>;
 const originalLocation = window.location;
-const empty = { environment: "SANDBOX", apiKeyConfigured: false, webhookTokenConfigured: false, externalCallsEnabled: false, updatedAt: null };
+const empty = { environment: null, apiKeyConfigured: false, webhookTokenConfigured: false, externalCallsEnabled: false, updatedAt: null };
 const configured = { ...empty, apiKeyConfigured: true, webhookTokenConfigured: true };
 
 beforeEach(() => {
@@ -37,9 +37,9 @@ test("saves password fields and clears them after successful encrypted storage",
     fireEvent.change(api, { target: { value: "fake-api-key" } });
     fireEvent.change(webhook, { target: { value: "fake-webhook" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar configuracao" }));
-    expect(await screen.findByText(/Chave validada no Sandbox/)).toBeInTheDocument();
+    expect(await screen.findByText(/Configuracao salva com segredos criptografados/)).toBeInTheDocument();
     expect(client.put).toHaveBeenCalledWith("integracoes/asaas", {
-        environment: "SANDBOX", apiKey: "fake-api-key", webhookToken: "fake-webhook",
+        apiKey: "fake-api-key", webhookToken: "fake-webhook",
     }, { headers: { Authorization: "Bearer tenant-token" } });
     expect(api).toHaveValue("");
     expect(webhook).toHaveValue("");
@@ -54,18 +54,17 @@ test("does not populate saved secrets and preserves them when fields are blank",
     expect(api).not.toBeRequired();
     fireEvent.click(screen.getByRole("button", { name: "Salvar configuracao" }));
     await waitFor(() => expect(client.put).toHaveBeenCalledWith("integracoes/asaas", {
-        environment: "SANDBOX", apiKey: undefined, webhookToken: undefined,
+        apiKey: undefined, webhookToken: undefined,
     }, expect.any(Object)));
 });
 
-test("requires both secrets again when changing environment", async () => {
+test("does not display the environment selector", async () => {
     client.get.mockResolvedValue({ data: configured });
     show();
     await screen.findByLabelText(/^Chave da API Asaas/);
-    fireEvent.mouseDown(screen.getByRole("combobox", { name: "Ambiente Asaas" }));
-    fireEvent.click(await screen.findByRole("option", { name: /Producao/ }));
-    expect(screen.getByLabelText(/^Chave da API Asaas/)).toBeRequired();
-    expect(screen.getByLabelText(/^Token de autenticacao do webhook/)).toBeRequired();
+    expect(screen.queryByRole("combobox", { name: "Ambiente Asaas" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Chave da API Asaas/)).not.toBeRequired();
+    expect(screen.getByLabelText(/^Token de autenticacao do webhook/)).not.toBeRequired();
 });
 
 test("requires confirmation to remove only this tenant's credentials", async () => {
