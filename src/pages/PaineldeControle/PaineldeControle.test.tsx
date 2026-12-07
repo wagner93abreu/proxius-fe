@@ -29,6 +29,7 @@ beforeEach(() => {
     process.env.REACT_APP_LIBRARY_ENABLED = "false";
     process.env.REACT_APP_SHAREPOINT_ENABLED = "false";
     process.env.REACT_APP_MODEL_CATALOG_ENABLED = "false";
+    delete process.env.REACT_APP_PUBLIC_TENANT_ROUTING;
     mockedHttp.get.mockResolvedValue({ data: { papel: "ADMIN" } } as never);
 });
 
@@ -36,7 +37,9 @@ afterEach(() => {
     localStorage.clear();
     delete process.env.REACT_APP_LIBRARY_ENABLED;
     delete process.env.REACT_APP_SHAREPOINT_ENABLED;
+    delete process.env.REACT_APP_SHAREPOINT_TEST_ENABLED;
     delete process.env.REACT_APP_MODEL_CATALOG_ENABLED;
+    delete process.env.REACT_APP_PUBLIC_TENANT_ROUTING;
 });
 
 test("shows and navigates to model files for admins while feature flags are disabled", async () => {
@@ -50,16 +53,24 @@ test("shows and navigates to model files for admins while feature flags are disa
 });
 
 test("groups admin shortcuts with icons and descriptions", async () => {
+    const original = window.location;
     process.env.REACT_APP_LIBRARY_ENABLED = "true";
-    renderPanel();
+    process.env.REACT_APP_SHAREPOINT_ENABLED = "true";
+    process.env.REACT_APP_SHAREPOINT_TEST_ENABLED = "true";
+    Object.defineProperty(window, "location", { configurable: true, value: { ...original, hostname: "rhsc.localhost" } });
+    try {
+        renderPanel();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Painel de Controle" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Administração e financeiro" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Gestão documental" })).toBeInTheDocument();
-    for (const name of ["Usuários", "Taxas", "Categorias Financeiro", "Meta de Vendas", "Bibliotecas", "Modelos de arquivos"]) {
-        expect(screen.getByRole("button", { name })).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { level: 1, name: "Painel de Controle" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 2, name: "Administração e financeiro" })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { level: 2, name: "Gestão documental" })).toBeInTheDocument();
+        for (const name of ["Usuários", "Taxas", "Categorias Financeiro", "Meta de Vendas", "Bibliotecas", "Modelos de arquivos"]) {
+            expect(screen.getByRole("button", { name })).toBeInTheDocument();
+        }
+        expect(screen.getByRole("button", { name: "Usuários" })).toHaveAccessibleDescription("Gerencie acessos e perfis da equipe.");
+    } finally {
+        Object.defineProperty(window, "location", { configurable: true, value: original });
     }
-    expect(screen.getByRole("button", { name: "Usuários" })).toHaveAccessibleDescription("Gerencie acessos e perfis da equipe.");
 });
 
 test("does not show model files to non-admin users", async () => {
@@ -74,6 +85,18 @@ test("does not show model files to non-admin users", async () => {
 test("offers Asaas settings on a local tenant control panel", async () => {
     const original = window.location;
     Object.defineProperty(window, "location", { configurable: true, value: { ...original, hostname: "rhsc.localhost" } });
+    try {
+        renderPanel();
+        expect(await screen.findByRole("button", { name: "Integração Asaas" })).toBeInTheDocument();
+    } finally {
+        Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
+});
+
+test("offers Asaas settings when public tenant routing is enabled", async () => {
+    const original = window.location;
+    process.env.REACT_APP_PUBLIC_TENANT_ROUTING = "true";
+    Object.defineProperty(window, "location", { configurable: true, value: { ...original, protocol: "https:", hostname: "proxius.com.br" } });
     try {
         renderPanel();
         expect(await screen.findByRole("button", { name: "Integração Asaas" })).toBeInTheDocument();

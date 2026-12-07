@@ -16,10 +16,12 @@ const configured = { ...empty, apiKeyConfigured: true, webhookTokenConfigured: t
 
 beforeEach(() => {
     jest.resetAllMocks();
+    delete process.env.REACT_APP_PUBLIC_TENANT_ROUTING;
     Object.defineProperty(window, "location", { configurable: true, value: { ...originalLocation, hostname: "rhsc.localhost" } });
     client.get.mockResolvedValue({ data: empty });
 });
 afterEach(() => {
+    delete process.env.REACT_APP_PUBLIC_TENANT_ROUTING;
     Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
 });
 function show() { return render(<MemoryRouter><IntegracaoAsaas /></MemoryRouter>); }
@@ -102,4 +104,13 @@ test("never requests configuration outside a local tenant host", () => {
     show();
     expect(client.get).not.toHaveBeenCalled();
     expect(screen.getByText(/Esta configuracao esta disponivel somente/)).toBeInTheDocument();
+});
+
+test("loads configuration on public tenant routing hosts", async () => {
+    process.env.REACT_APP_PUBLIC_TENANT_ROUTING = "true";
+    Object.defineProperty(window, "location", {
+        configurable: true, value: { ...originalLocation, protocol: "https:", hostname: "proxius.com.br" },
+    });
+    show();
+    await waitFor(() => expect(client.get).toHaveBeenCalledWith("integracoes/asaas", expect.any(Object)));
 });

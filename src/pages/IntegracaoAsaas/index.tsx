@@ -3,6 +3,7 @@ import axios from "axios";
 import { Alert, Button, Container, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, TextField, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
 import http from "../../http";
+import { publicRoutingTenant } from "../../publicLoginPreview";
 import autenticaStore from "../../stores/autentica.store";
 
 interface Settings {
@@ -39,16 +40,17 @@ export default function IntegracaoAsaas() {
     const [confirmRemoval, setConfirmRemoval] = useState(false);
     const token = autenticaStore.usuario.token;
     const config = useCallback(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
-    const localTenant = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?\.localhost$/.test(window.location.hostname);
+    const tenantIntegrationsEnabled = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?\.localhost$/.test(window.location.hostname)
+        || publicRoutingTenant() !== null;
 
     useEffect(() => {
-        if (!localTenant) return;
+        if (!tenantIntegrationsEnabled) return;
         let active = true;
         http.get<Settings>("integracoes/asaas", config()).then(({ data }) => {
             if (active) { setSettings(data); setEnvironment(data.environment); }
         }).catch(e => { if (active) setError(errorMessage(e)); });
         return () => { active = false; };
-    }, [config, localTenant]);
+    }, [config, tenantIntegrationsEnabled]);
 
     const replaceBoth = !settings?.apiKeyConfigured || environment !== settings.environment;
     async function save(event: FormEvent) {
@@ -84,7 +86,7 @@ export default function IntegracaoAsaas() {
             <Typography component="h1" variant="h4">Integracao Asaas</Typography>
             <Button component={Link} to="/painelDeControle">Voltar ao Painel de Controle</Button>
             <Alert severity="warning">Ao salvar no Sandbox, a chave sera validada com uma consulta de saldo. O token autentica o webhook local desta empresa, mas nao e validado junto ao Asaas. O checkout continua desativado.</Alert>
-            {!localTenant && <Alert severity="error">Esta configuracao esta disponivel somente no subdominio local de uma empresa.</Alert>}
+            {!tenantIntegrationsEnabled && <Alert severity="error">Esta configuracao esta disponivel somente em ambiente de empresa com roteamento de tenant.</Alert>}
             {error && <Alert severity="error">{error}</Alert>}
             {notice && <Alert severity="success">{notice}</Alert>}
             {settings && <Stack component="form" spacing={3} onSubmit={save}>

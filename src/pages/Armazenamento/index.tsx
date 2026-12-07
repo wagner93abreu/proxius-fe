@@ -6,6 +6,7 @@ import {
 } from "@mui/material";
 import { Link } from "react-router-dom";
 import http from "../../http";
+import { publicRoutingTenant } from "../../publicLoginPreview";
 import autenticaStore from "../../stores/autentica.store";
 import HistoricoArmazenamento from "./Historico";
 import { formatBytes, formatTimestamp, measuredUsage, requestError, stateLabel, StorageDetail, StorageHistoryPage } from "./model";
@@ -14,6 +15,10 @@ interface CurrentUser { papel: string }
 
 function isLocalTenant(): boolean {
     return /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?\.localhost$/.test(window.location.hostname);
+}
+
+function isTenantIntegrationsEnabled(): boolean {
+    return isLocalTenant() || publicRoutingTenant() !== null;
 }
 
 function profileError(error: unknown): string {
@@ -28,14 +33,14 @@ function profileError(error: unknown): string {
 
 export default function Armazenamento() {
     const token = autenticaStore.usuario.token;
-    const localTenant = isLocalTenant();
+    const tenantIntegrationsEnabled = isTenantIntegrationsEnabled();
     const config = useMemo(() => ({ headers: { Authorization: `Bearer ${token}` } }), [token]);
     const [detail, setDetail] = useState<StorageDetail | null>(null);
     const [access, setAccess] = useState<"checking" | "admin" | "denied">("checking");
     const [error, setError] = useState("");
 
     useEffect(() => {
-        if (!localTenant) return;
+        if (!tenantIntegrationsEnabled) return;
         if (!token) {
             setAccess("denied");
             setError("Sua sessão expirou. Entre novamente.");
@@ -68,7 +73,7 @@ export default function Armazenamento() {
                 }
             });
         return () => { active = false; };
-    }, [config, token]);
+    }, [config, token, tenantIntegrationsEnabled]);
 
     const loadHistory = useCallback(async (page: number, from?: string, to?: string) => {
         const params = new URLSearchParams({ page: String(page), size: "24" });
@@ -78,8 +83,8 @@ export default function Armazenamento() {
         return data;
     }, [config]);
 
-    if (!localTenant) return <Container maxWidth="md" sx={{ py: 4 }}>
-        <Alert severity="error">O armazenamento está disponível somente em um subdomínio local de empresa.</Alert>
+    if (!tenantIntegrationsEnabled) return <Container maxWidth="md" sx={{ py: 4 }}>
+        <Alert severity="error">O armazenamento está disponível somente em ambiente de empresa com roteamento de tenant.</Alert>
     </Container>;
 
     return <Container maxWidth="lg" sx={{ py: 4 }}>

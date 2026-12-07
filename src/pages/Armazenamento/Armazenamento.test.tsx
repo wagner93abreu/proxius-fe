@@ -21,12 +21,14 @@ const summary = {
 
 beforeEach(() => {
     jest.resetAllMocks();
+    delete process.env.REACT_APP_PUBLIC_TENANT_ROUTING;
     localStorage.setItem("userID", "1");
     Object.defineProperty(window, "location", {
         configurable: true, value: { ...originalLocation, hostname: "rhsc.localhost" },
     });
 });
 afterEach(() => {
+    delete process.env.REACT_APP_PUBLIC_TENANT_ROUTING;
     localStorage.removeItem("userID");
     Object.defineProperty(window, "location", { configurable: true, value: originalLocation });
 });
@@ -99,11 +101,31 @@ test("does not request storage for non-admin users", async () => {
     expect(get).toHaveBeenCalledWith("usuarios/1", expect.any(Object));
 });
 
-test("does not make API requests outside local tenant hosts", () => {
+test("does not make API requests outside tenant routing hosts", () => {
     Object.defineProperty(window, "location", {
         configurable: true, value: { ...originalLocation, hostname: "rhintegrado.com.br" },
     });
     render(<MemoryRouter><Armazenamento /></MemoryRouter>);
-    expect(screen.getByText(/somente em um subdomínio local/)).toBeInTheDocument();
+    expect(screen.getByText(/somente em ambiente de empresa com roteamento de tenant/)).toBeInTheDocument();
     expect(get).not.toHaveBeenCalled();
+});
+
+test("loads storage on public tenant routing hosts", async () => {
+    process.env.REACT_APP_PUBLIC_TENANT_ROUTING = "true";
+    Object.defineProperty(window, "location", {
+        configurable: true, value: { ...originalLocation, protocol: "https:", hostname: "proxius.com.br" },
+    });
+    get.mockImplementation((path: string) => {
+        if (path.startsWith("usuarios/")) return Promise.resolve({ data: { papel: "ADMIN" } });
+        if (path === "armazenamento") return Promise.resolve({ data: { summary, containers: [] } });
+        if (path.startsWith("armazenamento/historico?")) return Promise.resolve({
+            data: { items: [], page: 0, size: 24, hasNext: false },
+        });
+        return Promise.reject(new Error("Unexpected request"));
+    });
+
+    render(<MemoryRouter><Armazenamento /></MemoryRouter>);
+    expect(await screen.findByText("Armazenamento")).toBeInTheDocument();
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    expect(get.mock.calls[0][0]).toBe("usuarios/1");
 });

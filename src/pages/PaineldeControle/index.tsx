@@ -19,6 +19,7 @@ import TrackChangesOutlinedIcon from "@mui/icons-material/TrackChangesOutlined";
 import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import { isLibraryEnabled } from "../../http/bibliotecas";
+import { publicRoutingTenant } from "../../publicLoginPreview";
 import lightTheme from "../../styles/lightTheme";
 import { mostrarMensagem } from "../../stores/mensagem.store";
 
@@ -107,8 +108,11 @@ export default function PainelDeControle() {
   
     }, [axiosConfig])
 
+    const tenantIntegrationsEnabled = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?\.localhost$/.test(window.location.hostname)
+      || publicRoutingTenant() !== null;
+
     const grupos: GrupoAtalhos[] = [
-      ...(/^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?\.localhost$/.test(window.location.hostname) ? [{
+      ...(tenantIntegrationsEnabled ? [{
         id: "integracoes",
         title: "Integrações e armazenamento",
         description: "Configurações locais da empresa e acompanhamento simulado de armazenamento.",
