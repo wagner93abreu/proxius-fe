@@ -260,7 +260,7 @@ export default function Login() {
         <Subtitulo>Acesse sua conta para continuar</Subtitulo>
         {publicLoginPreview && <Subtitulo>Prévia limitada ao teste de login. O painel ainda não está disponível.</Subtitulo>}
         <Formulario onSubmit={handleLogin}>
-            <CampoDigitacao required={true} tipo={central ? "email" : "login"} label={central ? "E-mail" : "Login"} valor={login} placeholder={central ? "seuemail@exemplo.com" : "login"} onChange={setLogin} maxLength={central ? 254 : 50} />
+            <CampoDigitacao required={true} tipo={central ? "email" : "text"} label={central ? "E-mail" : "E-mail ou usuário"} valor={login} placeholder={central ? "seuemail@exemplo.com" : "E-mail ou usuário"} onChange={setLogin} maxLength={central ? 254 : 50} />
             <CampoDigitacao required={true} tipo="password" label="Senha" valor={senha} placeholder="*******" onChange={setSenha} maxLength={central ? 1024 : 50} />
             {!central && !publicLoginPreview && <LinkEsqueciSenha type="button" onClick={handleAbrirEsqueciSenha}>Esqueceu sua senha?</LinkEsqueciSenha>}
             {/* {!tenantPoc &&

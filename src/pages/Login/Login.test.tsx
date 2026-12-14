@@ -31,7 +31,7 @@ afterEach(() => {
     jest.restoreAllMocks();
 });
 
-function renderLogin() {
+function renderLogin(loginValue = "usuario") {
     render(
         <MemoryRouter>
             <Routes>
@@ -41,9 +41,23 @@ function renderLogin() {
             <ModalMensagens />
         </MemoryRouter>
     );
-    fireEvent.change(screen.getByPlaceholderText("login"), { target: { value: "usuario" } });
+    fireEvent.change(screen.getByPlaceholderText("E-mail ou usuário"), { target: { value: loginValue } });
     fireEvent.change(screen.getByPlaceholderText("*******"), { target: { value: "senha" } });
 }
+
+test.each(["usuario", "usuario@example.com"])("accepts %s as the tenant login identifier", async (loginValue) => {
+    mockedHttp.post.mockRejectedValue({
+        isAxiosError: true,
+        response: { data: { message: "Erro de teste" } },
+    });
+    renderLogin(loginValue);
+
+    expect(screen.getByPlaceholderText("E-mail ou usuário")).toHaveAttribute("type", "text");
+    fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
+
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Erro de teste");
+    expect(mockedHttp.post).toHaveBeenCalledWith("login", { login: loginValue, senha: "senha" }, expect.any(Object));
+});
 
 test("apresenta a marca ProxiUs na entrada", () => {
     renderLogin();

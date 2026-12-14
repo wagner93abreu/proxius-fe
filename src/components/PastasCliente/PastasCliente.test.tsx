@@ -35,7 +35,7 @@ test("never opens legacy or static SharePoint URLs in local tenant mode while Em
     const open = jest.spyOn(window, "open").mockImplementation(() => null);
     render(<PastasCliente linkCliente="https://example.test/edit" cliforId={197} sharePointEmbeddedEnabled />);
 
-    expect(screen.getByRole("button", { name: "Biblioteca RH sem Complicações" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Biblioteca" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Arquivos Editáveis" })).toBeDisabled();
     expect(open).not.toHaveBeenCalled();
 });
@@ -44,7 +44,7 @@ test("keeps the legacy library link and editable-files behavior with the library
     const open = jest.spyOn(window, "open").mockImplementation(() => null);
     render(<PastasCliente linkCliente="https://example.test/edit" cliforId={197} sharePointEmbeddedEnabled />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Biblioteca RH sem Complicações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
 
     expect(open).toHaveBeenCalledWith(staticUrl, "_blank");
     expect(screen.getByRole("button", { name: "Arquivos Editáveis" })).toBeInTheDocument();
@@ -60,9 +60,9 @@ test("opens the authenticated library only in its modal and preserves editable-f
 
     expect(screen.queryByText(/Biblioteca autenticada/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Arquivos Editáveis" })).toBeInTheDocument();
-    const button = screen.getByRole("button", { name: "Biblioteca RH sem Complicações" });
+    const button = screen.getByRole("button", { name: "Biblioteca" });
     userEvent.click(button);
-    const dialog = await screen.findByRole("dialog", { name: "Biblioteca RH sem Complicações" });
+    const dialog = await screen.findByRole("dialog", { name: "Biblioteca" });
     expect(within(dialog).getByText("Biblioteca autenticada 197")).toBeInTheDocument();
     expect(screen.queryByText(/Arquivos editáveis SPE/)).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Fechar", exact: true }));
@@ -83,7 +83,7 @@ test("opens editable files independently and provides the same light dialog them
     expect(screen.queryByText(/Biblioteca autenticada/)).not.toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole("button", { name: "Fechar arquivos" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "Biblioteca RH sem Complicações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
     expect(await screen.findByText("Biblioteca autenticada 198")).toBeInTheDocument();
     expect(screen.queryByText(/Arquivos editáveis SPE/)).not.toBeInTheDocument();
 });
@@ -92,7 +92,7 @@ test("retains the static library when only SharePoint is enabled", async () => {
     (isSharePointEnabled as jest.Mock).mockReturnValue(true);
     const open = jest.spyOn(window, "open").mockImplementation(() => null);
     render(<PastasCliente cliforId={197} sharePointEmbeddedEnabled />);
-    fireEvent.click(screen.getByRole("button", { name: "Biblioteca RH sem Complicações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
     expect(open).toHaveBeenCalledWith(staticUrl, "_blank");
     fireEvent.click(screen.getByRole("button", { name: "Arquivos Editáveis" }));
     expect(await screen.findByRole("dialog", { name: "Arquivos Editáveis" })).toBeInTheDocument();
@@ -103,7 +103,7 @@ test.each([null, ""])("reports an unidentified client inside the library modal (
     (isSharePointEnabled as jest.Mock).mockReturnValue(true);
     render(<PastasCliente cliforId={cliforId} sharePointEmbeddedEnabled />);
     expect(screen.getByRole("button", { name: "Arquivos Editáveis" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Biblioteca RH sem Complicações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
         "Não foi possível identificar o cliente para carregar a biblioteca."
     );
@@ -129,7 +129,7 @@ test.each([undefined, false])("keeps both standard links for a record without op
     const open = jest.spyOn(window, "open").mockImplementation(() => null);
     render(<PastasCliente linkCliente="https://example.test/legacy" cliforId={197} sharePointEmbeddedEnabled={enabled} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Biblioteca RH sem Complicações" }));
+    fireEvent.click(screen.getByRole("button", { name: "Biblioteca" }));
     fireEvent.click(screen.getByRole("button", { name: "Arquivos Editáveis" }));
     expect(open).toHaveBeenCalledWith(staticUrl, "_blank");
     expect(open).toHaveBeenCalledWith("https://example.test/legacy", "_blank");

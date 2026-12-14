@@ -61,7 +61,7 @@ export default function PastasCliente({ linkCliente, cliforId, sharePointEmbedde
                     title="Aqui você encontra os arquivos para consulta."
                     sx={{ alignSelf: "flex-start", borderColor: "#141414", color: "#141414", fontWeight: 700, "&:hover": { borderColor: "#383838", color: "#383838" } }}
                 >
-                    Biblioteca RH sem Complicações
+                    Biblioteca
                 </Button>
                 <Button
                     variant="outlined"
@@ -80,7 +80,7 @@ export default function PastasCliente({ linkCliente, cliforId, sharePointEmbedde
                     <DialogTitle id={`${modalTitleId}-heading`}
                         sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
                         <Box component="span" id={modalTitleId}>
-                            {modal === "biblioteca" ? "Biblioteca RH sem Complicações" : "Arquivos Editáveis"}
+                            {modal === "biblioteca" ? "Biblioteca" : "Arquivos Editáveis"}
                         </Box>
                         <IconButton onClick={fecharModal} aria-label="Fechar arquivos" sx={{ color: "primary.main" }}>
                             <CloseIcon />

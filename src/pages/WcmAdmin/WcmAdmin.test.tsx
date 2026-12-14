@@ -3,10 +3,11 @@ import WcmAdmin from ".";
 import { adminApi } from "./api";
 
 jest.mock("./api", () => ({
-    adminApi: { get: jest.fn(), post: jest.fn() },
+    adminApi: { get: jest.fn(), post: jest.fn(), delete: jest.fn() },
 }));
 const get = adminApi.get as jest.Mock;
 const post = adminApi.post as jest.Mock;
+const del = adminApi.delete as jest.Mock;
 const session = { authenticated: false, login: "", changePassword: false, csrfToken: "test-csrf" };
 const tenant = { id: "tenant-1", name: "Empresa Teste", slug: "empresa-teste", database: "tenant_local_test", status: "BLOCKED", managed: true };
 const storage = {
@@ -15,10 +16,28 @@ const storage = {
     collectedAt: "2026-01-02T03:04:05Z", lastCompleteAt: "2026-01-02T03:04:05Z",
     lastCompleteBytes: 1024, stale: false,
 };
+const centralIdentity = {
+    id: "identity-1",
+    email: "central@example.invalid",
+    emailVerified: true,
+    active: true,
+    passwordSet: true,
+    sessionVersion: 3,
+    updatedAt: "2026-01-02T03:04:05Z",
+    accesses: [{
+        tenantId: "tenant-1",
+        slug: "empresa-teste",
+        tenantName: "Empresa Teste",
+        userId: 99,
+        status: "ACTIVE",
+        tenantStatus: "ACTIVE",
+    }],
+};
 
 beforeEach(() => {
     jest.resetAllMocks();
     get.mockImplementation((path: string) => Promise.resolve({ data: path === "/session" ? session : [] }));
+    del.mockResolvedValue({ data: {} });
 });
 
 test("uses a separate platform login with CSRF and shows backend errors", async () => {
@@ -49,6 +68,7 @@ test("creates a tenant and sends its initial administrator without a tenant JWT"
     }));
     post.mockResolvedValue({ data: {} });
     render(<WcmAdmin />);
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir cadastro de empresa / tenant" }));
     await screen.findByRole("button", { name: "Criar empresa e banco" });
     fireEvent.change(screen.getByLabelText(/^Nome da empresa/), { target: { value: "Nova Empresa" } });
     fireEvent.change(screen.getByLabelText(/^Subdominio/), { target: { value: "nova-empresa" } });
@@ -164,5 +184,59 @@ test("loads tenant detail and paginated platform history from their dedicated en
     expect(get).toHaveBeenCalledWith("/armazenamento/tenant-1");
     await waitFor(() => expect(get).toHaveBeenCalledWith(
         expect.stringMatching(/^\/armazenamento\/tenant-1\/historico\?page=0&size=24$/),
+    ));
+});
+
+test("lists central identities and toggles general access with csrf", async () => {
+    get.mockImplementation((path: string) => Promise.resolve({
+        data: path === "/session" ? { ...session, authenticated: true, login: "wcmadmin" }
+            : path === "/identidades-centrais" ? [centralIdentity]
+                : path === "/tenants" ? [tenant] : [],
+    }));
+    post.mockResolvedValue({ data: {} });
+    render(<WcmAdmin />);
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Identidades centrais" }));
+    expect(await screen.findByText("central@example.invalid")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Desativar acesso geral" }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith(
+        "/identidades-centrais/identity-1/status",
+        { active: false },
+        { headers: { "X-CSRF-TOKEN": "test-csrf" } },
+    ));
+
+    const unlink = await screen.findByRole("button", { name: "Desvincular do tenant" });
+    await waitFor(() => expect(unlink).toBeEnabled());
+    fireEvent.click(unlink);
+    await waitFor(() => expect(del).toHaveBeenCalledWith(
+        "/identidades-centrais/identity-1/vinculos/tenant-1",
+        { headers: { "X-CSRF-TOKEN": "test-csrf" } },
+    ));
+});
+
+test("links central identity to an active tenant with local user login", async () => {
+    get.mockImplementation((path: string) => Promise.resolve({
+        data: path === "/session" ? { ...session, authenticated: true, login: "wcmadmin" }
+            : path === "/identidades-centrais" ? [{ ...centralIdentity, accesses: [] }]
+                : path === "/tenants" ? [{ ...tenant, status: "ACTIVE" }] : [],
+    }));
+    post.mockResolvedValue({ data: {} });
+    render(<WcmAdmin />);
+
+    fireEvent.click(await screen.findByRole("tab", { name: "Identidades centrais" }));
+    const linkButton = await screen.findByRole("button", { name: "Vincular tenant" });
+    await waitFor(() => expect(linkButton).toBeEnabled());
+    fireEvent.click(linkButton);
+    await screen.findByText("Identidade: central@example.invalid");
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("combobox", { name: /Empresa\/tenant/i }), { target: { value: "tenant-1" } });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: /Login do usuario local/i }), { target: { value: "admin-local" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Vincular" }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith(
+        "/identidades-centrais/identity-1/vinculos",
+        { tenantId: "tenant-1", userLogin: "admin-local" },
+        { headers: { "X-CSRF-TOKEN": "test-csrf" } },
     ));
 });

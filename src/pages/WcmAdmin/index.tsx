@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import {
     Alert, Box, Button, Chip, Container, Dialog, DialogActions, DialogContent, DialogTitle,
-    Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+    Paper, Stack, Tab, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tabs, TextField, Typography,
 } from "@mui/material";
 import { adminApi } from "./api";
 import HistoricoArmazenamento from "../Armazenamento/Historico";
@@ -14,6 +14,24 @@ import {
 interface Session { authenticated: boolean; login: string; changePassword: boolean; csrfToken: string }
 interface Tenant { id: string; slug: string; name: string; database: string; status: string; managed: boolean }
 interface Audit { id: number; actor: string; action: string; tenantId: string | null; createdAt: string }
+interface CentralIdentityAccess {
+    tenantId: string;
+    slug: string;
+    tenantName: string;
+    userId: number;
+    status: string;
+    tenantStatus: string;
+}
+interface CentralIdentity {
+    id: string;
+    email: string;
+    emailVerified: boolean;
+    active: boolean;
+    passwordSet: boolean;
+    sessionVersion: number;
+    updatedAt: string;
+    accesses: CentralIdentityAccess[];
+}
 const emptyTenant = { name: "", slug: "", login: "", email: "", password: "" };
 
 function message(error: unknown): string {
@@ -32,6 +50,13 @@ export default function WcmAdmin() {
     const [session, setSession] = useState<Session | null>(null);
     const [tenants, setTenants] = useState<Tenant[]>([]);
     const [audit, setAudit] = useState<Audit[]>([]);
+    const [centralIdentities, setCentralIdentities] = useState<CentralIdentity[]>([]);
+    const [section, setSection] = useState<"tenants" | "identities">("tenants");
+    const [createTenantModalOpen, setCreateTenantModalOpen] = useState(false);
+    const [auditModalOpen, setAuditModalOpen] = useState(false);
+    const [linkingIdentity, setLinkingIdentity] = useState<CentralIdentity | null>(null);
+    const [linkTenantId, setLinkTenantId] = useState("");
+    const [linkUserLogin, setLinkUserLogin] = useState("");
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
     const [busy, setBusy] = useState(false);
@@ -67,14 +92,19 @@ export default function WcmAdmin() {
         const current = (await adminApi.get<Session>("/session")).data;
         setSession(current);
         if (current.authenticated && !current.changePassword) {
-            const [rows, events] = await Promise.all([
-                adminApi.get<Tenant[]>("/tenants"), adminApi.get<Audit[]>("/audit"), loadStorageRows(),
+            const [rows, events, identities] = await Promise.all([
+                adminApi.get<Tenant[]>("/tenants"),
+                adminApi.get<Audit[]>("/audit"),
+                adminApi.get<CentralIdentity[]>("/identidades-centrais"),
+                loadStorageRows(),
             ]);
             setTenants(rows.data);
             setAudit(events.data);
+            setCentralIdentities(identities.data);
         } else {
             setTenants([]);
             setAudit([]);
+            setCentralIdentities([]);
             setStorageRows([]);
             setStorageDetail(null);
             setSelectedStorageTenant("");
@@ -189,6 +219,37 @@ export default function WcmAdmin() {
             await refresh();
         });
     }
+    async function changeCentralIdentityStatus(identity: CentralIdentity) {
+        await perform(async () => {
+            await adminApi.post(`/identidades-centrais/${identity.id}/status`, { active: !identity.active }, { headers });
+            await refresh();
+        });
+    }
+    async function linkCentralIdentity(event: FormEvent) {
+        event.preventDefault();
+        if (!linkingIdentity || !linkTenantId || !linkUserLogin.trim()) {
+            setError("Selecione o tenant e informe o login do usuario local.");
+            return;
+        }
+        await perform(async () => {
+            await adminApi.post(`/identidades-centrais/${linkingIdentity.id}/vinculos`, {
+                tenantId: linkTenantId,
+                userLogin: linkUserLogin.trim(),
+            }, { headers });
+            setLinkingIdentity(null);
+            setLinkTenantId("");
+            setLinkUserLogin("");
+            await refresh();
+            setNotice("Vinculo atualizado com sucesso.");
+        });
+    }
+    async function unlinkCentralIdentity(identityId: string, tenantId: string) {
+        await perform(async () => {
+            await adminApi.delete(`/identidades-centrais/${identityId}/vinculos/${tenantId}`, { headers });
+            await refresh();
+            setNotice("Vinculo removido com sucesso.");
+        });
+    }
     async function deleteTenant(event: FormEvent) {
         event.preventDefault();
         if (!deleting) return;
@@ -233,17 +294,15 @@ export default function WcmAdmin() {
                         <Button type="submit" disabled={busy} variant="contained">Alterar senha</Button>
                     </Stack>
                 </Paper> : <>
-                    <Paper sx={{ p: 3 }}>
-                        <Typography variant="h6" component="h2">Cadastrar empresa / tenant</Typography>
-                        <Stack component="form" spacing={2} onSubmit={createTenant} sx={{ mt: 2 }}>
-                            <TextField label="Nome da empresa" required value={tenant.name} inputProps={{ maxLength: 160 }} onChange={e => setTenant({ ...tenant, name: e.target.value })} />
-                            <TextField label="Subdominio" required value={tenant.slug} inputProps={{ pattern: "[a-z0-9]([a-z0-9-]{0,48}[a-z0-9])?", maxLength: 50 }} helperText="Ex.: empresa-teste → http://empresa-teste.localhost:3000" onChange={e => setTenant({ ...tenant, slug: e.target.value })} />
-                            <TextField label="Login do administrador da empresa" required autoComplete="off" value={tenant.login} inputProps={{ pattern: "[a-zA-Z0-9._@-]+", maxLength: 80 }} onChange={e => setTenant({ ...tenant, login: e.target.value })} />
-                            <TextField label="E-mail do administrador da empresa" type="email" required value={tenant.email} inputProps={{ maxLength: 150 }} onChange={e => setTenant({ ...tenant, email: e.target.value })} />
-                            <TextField label="Senha inicial da empresa" type="password" required autoComplete="new-password" value={tenant.password} helperText="14 a 72 caracteres ASCII sem espacos. Nenhum e-mail sera enviado." inputProps={{ minLength: 14, maxLength: 72, pattern: "[!-~]+" }} onChange={e => setTenant({ ...tenant, password: e.target.value })} />
-                            <Button type="submit" variant="contained" disabled={busy}>{busy ? "Processando..." : "Criar empresa e banco"}</Button>
-                        </Stack>
-                    </Paper>
+                    <Tabs value={section} onChange={(_, value) => setSection(value)} aria-label="Seções administrativas">
+                        <Tab value="tenants" label="Empresas e auditoria" />
+                        <Tab value="identities" label="Identidades centrais" />
+                    </Tabs>
+                    {section === "tenants" && <>
+                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                        <Button variant="contained" onClick={() => setCreateTenantModalOpen(true)}>Abrir cadastro de empresa / tenant</Button>
+                        <Button variant="outlined" onClick={() => setAuditModalOpen(true)}>Ver ultimos 100 eventos de auditoria</Button>
+                    </Stack>
                     <Typography variant="h6" component="h2">Empresas</Typography>
                     <TableContainer component={Paper}><Table aria-label="Empresas cadastradas">
                         <TableHead><TableRow><TableCell>Empresa</TableCell><TableCell>Banco</TableCell><TableCell>Estado</TableCell><TableCell>Acoes</TableCell></TableRow></TableHead>
@@ -256,11 +315,6 @@ export default function WcmAdmin() {
                                 {row.managed && ["BLOCKED", "FAILED", "DELETING"].includes(row.status) && <Button color="error" disabled={busy} onClick={() => { setDeleting(row); setConfirmation(""); setDeletePassword(""); }}>Excluir banco</Button>}
                             </TableCell>
                         </TableRow>)}</TableBody>
-                    </Table></TableContainer>
-                    <Typography variant="h6" component="h2">Ultimos 100 eventos de auditoria</Typography>
-                    <TableContainer component={Paper}><Table size="small" aria-label="Auditoria administrativa">
-                        <TableHead><TableRow><TableCell>Data</TableCell><TableCell>Ator</TableCell><TableCell>Acao</TableCell><TableCell>Tenant</TableCell></TableRow></TableHead>
-                        <TableBody>{audit.map(row => <TableRow key={row.id}><TableCell>{new Date(row.createdAt).toLocaleString()}</TableCell><TableCell>{row.actor}</TableCell><TableCell>{row.action}</TableCell><TableCell>{row.tenantId ?? "—"}</TableCell></TableRow>)}</TableBody>
                     </Table></TableContainer>
                     <Paper sx={{ p: 3 }}>
                         <Stack spacing={2}>
@@ -345,6 +399,60 @@ export default function WcmAdmin() {
                             </>}
                         </Stack>
                     </Paper>
+                    </>}
+                    {section === "identities" && <>
+                    <Typography variant="h6" component="h2">Identidades centrais</Typography>
+                    <Alert severity="info">
+                        Esta aba controla o acesso geral da conta central. Desativar encerra o acesso em todos os tenants vinculados.
+                    </Alert>
+                    <TableContainer component={Paper}><Table aria-label="Identidades centrais">
+                        <TableHead><TableRow>
+                            <TableCell>E-mail</TableCell><TableCell>Estado geral</TableCell><TableCell>Vínculos ativos</TableCell>
+                            <TableCell>Versão sessão</TableCell><TableCell>Atualizado</TableCell><TableCell>Ações</TableCell>
+                        </TableRow></TableHead>
+                        <TableBody>{centralIdentities.map(identity => <TableRow key={identity.id}>
+                            <TableCell>
+                                {identity.email}
+                                <Typography variant="caption" display="block">
+                                    {identity.emailVerified ? "Email verificado" : "Email pendente"} · {identity.passwordSet ? "Senha definida" : "Senha pendente"}
+                                </Typography>
+                            </TableCell>
+                            <TableCell><Chip size="small" color={identity.active ? "success" : "default"} label={identity.active ? "ATIVA" : "INATIVA"} /></TableCell>
+                            <TableCell>
+                                {identity.accesses.length === 0 ? "Sem vínculos" : <Stack spacing={0.5}>
+                                    {identity.accesses.map(access => <Stack key={`${identity.id}-${access.tenantId}-${access.userId}`}
+                                        direction={{ xs: "column", sm: "row" }} spacing={1} alignItems={{ xs: "flex-start", sm: "center" }}>
+                                        <Typography variant="body2">
+                                            {access.tenantName} ({access.slug}) · vínculo {access.status} · tenant {access.tenantStatus}
+                                        </Typography>
+                                        {access.status !== "REVOKED" && <Button size="small" color="error" disabled={busy}
+                                            onClick={() => void unlinkCentralIdentity(identity.id, access.tenantId)}>
+                                            Desvincular do tenant
+                                        </Button>}
+                                    </Stack>)}
+                                </Stack>}
+                            </TableCell>
+                            <TableCell>{identity.sessionVersion}</TableCell>
+                            <TableCell>{new Date(identity.updatedAt).toLocaleString()}</TableCell>
+                            <TableCell>
+                                <Stack spacing={1}>
+                                    <Button disabled={busy} onClick={() => void changeCentralIdentityStatus(identity)}>
+                                        {identity.active ? "Desativar acesso geral" : "Ativar acesso geral"}
+                                    </Button>
+                                    <Button disabled={busy} onClick={() => {
+                                        setLinkingIdentity(identity);
+                                        setLinkTenantId(identity.accesses[0]?.tenantId ?? "");
+                                        setLinkUserLogin("");
+                                    }}>
+                                        Vincular tenant
+                                    </Button>
+                                </Stack>
+                            </TableCell>
+                        </TableRow>)}
+                        {centralIdentities.length === 0 && <TableRow><TableCell colSpan={6}>Nenhuma identidade central disponível.</TableCell></TableRow>}
+                        </TableBody>
+                    </Table></TableContainer>
+                    </>}
                 </>}
             </>}
         </Stack>
@@ -359,6 +467,69 @@ export default function WcmAdmin() {
                     {error && <Alert severity="error">{error}</Alert>}
                 </Stack></DialogContent>
                 <DialogActions><Button disabled={busy} onClick={() => { setDeleting(null); setDeletePassword(""); }}>Cancelar</Button><Button type="submit" color="error" disabled={busy || confirmation !== deleting?.name}>Confirmar exclusao irreversivel</Button></DialogActions>
+            </Box>
+        </Dialog>
+        <Dialog open={createTenantModalOpen} onClose={() => { if (!busy) setCreateTenantModalOpen(false); }} fullWidth maxWidth="sm">
+            <Box component="form" onSubmit={createTenant}>
+                <DialogTitle>Cadastrar empresa / tenant</DialogTitle>
+                <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
+                    <TextField label="Nome da empresa" required value={tenant.name} inputProps={{ maxLength: 160 }} onChange={e => setTenant({ ...tenant, name: e.target.value })} />
+                    <TextField label="Subdominio" required value={tenant.slug} inputProps={{ pattern: "[a-z0-9]([a-z0-9-]{0,48}[a-z0-9])?", maxLength: 50 }} helperText="Ex.: empresa-teste → http://empresa-teste.localhost:3000" onChange={e => setTenant({ ...tenant, slug: e.target.value })} />
+                    <TextField label="Login do administrador da empresa" required autoComplete="off" value={tenant.login} inputProps={{ pattern: "[a-zA-Z0-9._@-]+", maxLength: 80 }} onChange={e => setTenant({ ...tenant, login: e.target.value })} />
+                    <TextField label="E-mail do administrador da empresa" type="email" required value={tenant.email} inputProps={{ maxLength: 150 }} onChange={e => setTenant({ ...tenant, email: e.target.value })} />
+                    <TextField label="Senha inicial da empresa" type="password" required autoComplete="new-password" value={tenant.password} helperText="14 a 72 caracteres ASCII sem espacos. Nenhum e-mail sera enviado." inputProps={{ minLength: 14, maxLength: 72, pattern: "[!-~]+" }} onChange={e => setTenant({ ...tenant, password: e.target.value })} />
+                </Stack></DialogContent>
+                <DialogActions>
+                    <Button disabled={busy} onClick={() => setCreateTenantModalOpen(false)}>Cancelar</Button>
+                    <Button type="submit" variant="contained" disabled={busy}>{busy ? "Processando..." : "Criar empresa e banco"}</Button>
+                </DialogActions>
+            </Box>
+        </Dialog>
+        <Dialog open={auditModalOpen} onClose={() => setAuditModalOpen(false)} fullWidth maxWidth="md">
+            <DialogTitle>Ultimos 100 eventos de auditoria</DialogTitle>
+            <DialogContent>
+                <TableContainer component={Paper}><Table size="small" aria-label="Auditoria administrativa">
+                    <TableHead><TableRow><TableCell>Data</TableCell><TableCell>Ator</TableCell><TableCell>Acao</TableCell><TableCell>Tenant</TableCell></TableRow></TableHead>
+                    <TableBody>{audit.map(row => <TableRow key={row.id}><TableCell>{new Date(row.createdAt).toLocaleString()}</TableCell><TableCell>{row.actor}</TableCell><TableCell>{row.action}</TableCell><TableCell>{row.tenantId ?? "—"}</TableCell></TableRow>)}</TableBody>
+                </Table></TableContainer>
+            </DialogContent>
+            <DialogActions><Button onClick={() => setAuditModalOpen(false)}>Fechar</Button></DialogActions>
+        </Dialog>
+        <Dialog open={linkingIdentity !== null} onClose={() => { if (!busy) { setLinkingIdentity(null); setLinkTenantId(""); setLinkUserLogin(""); } }} fullWidth maxWidth="sm">
+            <Box component="form" onSubmit={linkCentralIdentity}>
+                <DialogTitle>Vincular identidade central a tenant</DialogTitle>
+                <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
+                    <Typography variant="body2">
+                        Identidade: {linkingIdentity?.email}
+                    </Typography>
+                    <TextField
+                        select
+                        label="Empresa/tenant"
+                        value={linkTenantId}
+                        onChange={e => setLinkTenantId(e.target.value)}
+                        SelectProps={{ native: true }}
+                        required
+                    >
+                        <option value="" />
+                        {tenants.filter(t => t.status === "ACTIVE").map(t => (
+                            <option key={t.id} value={t.id}>{t.name} ({t.slug})</option>
+                        ))}
+                    </TextField>
+                    <TextField
+                        label="Login do usuario local"
+                        value={linkUserLogin}
+                        onChange={e => setLinkUserLogin(e.target.value)}
+                        required
+                        inputProps={{ maxLength: 100 }}
+                        helperText="O e-mail desse usuario local deve ser o mesmo da identidade central."
+                    />
+                </Stack></DialogContent>
+                <DialogActions>
+                    <Button disabled={busy} onClick={() => { setLinkingIdentity(null); setLinkTenantId(""); setLinkUserLogin(""); }}>Cancelar</Button>
+                    <Button type="submit" variant="contained" disabled={busy || !linkTenantId || !linkUserLogin.trim()}>
+                        Vincular
+                    </Button>
+                </DialogActions>
             </Box>
         </Dialog>
     </Container>;
