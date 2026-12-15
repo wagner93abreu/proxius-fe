@@ -8,7 +8,7 @@ import { useState } from "react";
 import Comentarios from "../../components/Comentarios";
 import ICard from "../../types/ICard";
 import MinhasAtividades from "../../components/MinhasAtividades";
-import PastasCliente from "../../components/PastasCliente";
+import ArquivosSenhasCliente from "../../components/ArquivosSenhasCliente";
 import AgendarSessao from "../../components/AgendarSessao";
 import AtalhosAreaCliente from "../../components/AtalhosAreaCliente";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -19,6 +19,8 @@ import Rodape from "../../components/Rodape";
 import LogoProxiUs from "../../components/LogoProxiUs";
 import { mostrarMensagem } from "../../stores/mensagem.store";
 import { usePublicPhotoBaseUrl } from "../../PublicPhotoConfig";
+import ProdutosLiberadosCliente from "../../components/ProdutosLiberadosCliente";
+import SenhasCliente from "../../components/SenhasCliente";
 
 const Container = styled.section`
   width: 100%;
@@ -161,6 +163,7 @@ export default function AreaCliente() {
   const [usuarioNome, setUsuarioNome] = useState<string>('')
   const [linkDrive, setLinkDrive] = useState<string | null>(null)
   const [sharePointEmbeddedEnabled, setSharePointEmbeddedEnabled] = useState(false)
+  const [acessoProdutosLiberadosEnabled, setAcessoProdutosLiberadosEnabled] = useState(false)
   const [atendenteId, setAtendenteId] = useState<number | null>(null)
   const [atendente, setAtendente] = useState<string | null>(null)
   const [fotoAtendente, setFotoAtendente] = useState<string | null>(null)
@@ -191,6 +194,7 @@ export default function AreaCliente() {
       setNome(resposta.data[0].nomecomercial)
       setLinkDrive(resposta.data[0].linkDrive || null)
       setSharePointEmbeddedEnabled(resposta.data[0].sharePointEmbeddedEnabled === true)
+      setAcessoProdutosLiberadosEnabled(resposta.data[0].acessoProdutosLiberadosEnabled === true)
       const foundId = resposta.data[0].id == null ? null : resposta.data[0].id.toString()
       
       setCliforID(foundId)
@@ -272,6 +276,8 @@ export default function AreaCliente() {
                   usuarioNome={usuarioNome || nome || ""}
                   usuarioId={localStorage.getItem("userID") || ""}
                 />
+                <SenhasCliente cliforId={cliforID} />
+                {acessoProdutosLiberadosEnabled && <ProdutosLiberadosCliente cliforId={cliforID} />}
                 <MinhasAtividades />
               </>
             ) : (
@@ -279,7 +285,8 @@ export default function AreaCliente() {
                 <MinhasAtividades />
                 <ColunaDireita>
                   <AgendarSessao atendenteId={atendenteId} atendente={atendente || ''} fotoAtendente={fotoAtendente || ''} />
-                  <PastasCliente linkCliente={linkDrive} cliforId={cliforID} sharePointEmbeddedEnabled={sharePointEmbeddedEnabled} />
+                  <ArquivosSenhasCliente linkCliente={linkDrive} cliforId={cliforID} sharePointEmbeddedEnabled={sharePointEmbeddedEnabled} />
+                  {acessoProdutosLiberadosEnabled && <ProdutosLiberadosCliente cliforId={cliforID} />}
                   {cardId && (
                     <Comentarios cardId={cardId} usuarioNome={usuarioNome || nome || ''} usuarioId={localStorage.getItem('userID') || ''} $light />
                   )}

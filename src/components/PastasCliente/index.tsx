@@ -39,7 +39,10 @@ export default function PastasCliente({ linkCliente, cliforId, sharePointEmbedde
                 borderRadius: 2,
                 padding: 2,
                 color: "#141414",
-                width: "95%",
+                width: "100%",
+                minWidth: 0,
+                boxSizing: "border-box",
+                height: "100%",
             }}
         >
             <Typography variant="h6" align="left" gutterBottom style={{ color: "#141414", marginBottom: 10 }}>

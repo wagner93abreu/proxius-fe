@@ -177,6 +177,7 @@ export default function ModalEdita({ editaOpen, editaHandleClose, clientefornece
         setValue('linkedinfotolink', cliforEdita?.linkedinfotolink ? cliforEdita.linkedinfotolink : "")
         setValue('tipoclifor', cliforEdita?.clifor ? cliforEdita.clifor : "")
         setValue('sharePointEmbeddedEnabled', cliforEdita?.sharePointEmbeddedEnabled === true)
+        setValue('acessoProdutosLiberadosEnabled', cliforEdita?.acessoProdutosLiberadosEnabled === true)
         setValue('pais', cliforEdita?.endereco.pais ? cliforEdita.endereco.pais : "")
         setValue('cep', cliforEdita?.endereco.cep ? cliforEdita.endereco.cep : "")         
         setValue('uf', cliforEdita?.endereco.uf ? cliforEdita.endereco.uf : "")
@@ -201,6 +202,7 @@ export default function ModalEdita({ editaOpen, editaHandleClose, clientefornece
             id: id[0],
             active: true,
             sharePointEmbeddedEnabled: data.sharePointEmbeddedEnabled === true,
+            acessoProdutosLiberadosEnabled: data.acessoProdutosLiberadosEnabled === true,
             nomesocial: data.nomesocial,
             nomecomercial: data.nomecomercial,
             cpfcnpj: removeNotNumber(data.cpfcnpj),
@@ -270,6 +272,10 @@ export default function ModalEdita({ editaOpen, editaHandleClose, clientefornece
                                 Desmarcado mantém os links do SharePoint padrão. Depende da disponibilidade global;
                                 desativar não exclui arquivos nem altera acessos a produtos.
                             </p>
+                            <Rotulo style={{ marginTop: 10 }}>
+                                <input type="checkbox" {...register('acessoProdutosLiberadosEnabled')} />
+                                {" "}Exibir componente de produtos liberados na área do cliente
+                            </Rotulo>
                         </Grid>
                         <Grid item xs={12} md={3}>
                             <Rotulo>Selecione um tipo</Rotulo>                                

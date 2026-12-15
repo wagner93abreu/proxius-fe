@@ -10,7 +10,7 @@ import IClifor from "../../types/IClifor";
 import ICard from "../../types/ICard";
 import Comentarios from "../../components/Comentarios";
 import MinhasAtividadesAtendente from "../../components/MinhasAtividadesAtendente";
-import PastasCliente from "../../components/PastasCliente";
+import ArquivosSenhasCliente from "../../components/ArquivosSenhasCliente";
 import AgendarSessao from "../../components/AgendarSessao";
 import AtalhosAreaCliente from "../../components/AtalhosAreaCliente";
 import IUser from "../../types/IUser";
@@ -18,6 +18,8 @@ import fotoPadrao from "../MeuPerfil/perfil.png";
 import ModalPerfilAreaCliente from "../../components/ModalPerfilAreaCliente";
 import { mostrarMensagem } from "../../stores/mensagem.store";
 import { usePublicPhotoBaseUrl } from "../../PublicPhotoConfig";
+import ProdutosLiberadosCliente from "../../components/ProdutosLiberadosCliente";
+import SenhasCliente from "../../components/SenhasCliente";
 
 const Container = styled.section`
   width: 100%;
@@ -258,6 +260,8 @@ export default function AreaClienteAtendente() {
               usuarioNome={usuarioNome || nome || ""}
               usuarioId={localStorage.getItem("userID") || ""}
             />
+            <SenhasCliente cliforId={cliforID} />
+            <ProdutosLiberadosCliente cliforId={cliforID} />
             <MinhasAtividadesAtendente clienteId={codCliente} />
           </>
         ) : (
@@ -269,7 +273,8 @@ export default function AreaClienteAtendente() {
                 atendente={atendente || ""}
                 fotoAtendente={fotoAtendente || ""}
               />
-              <PastasCliente linkCliente={linkDrive} cliforId={cliforID} sharePointEmbeddedEnabled={sharePointEmbeddedEnabled} />
+              <ArquivosSenhasCliente linkCliente={linkDrive} cliforId={cliforID} sharePointEmbeddedEnabled={sharePointEmbeddedEnabled} />
+              <ProdutosLiberadosCliente cliforId={cliforID} />
               {cardId && (
                 <Comentarios
                   cardId={cardId}

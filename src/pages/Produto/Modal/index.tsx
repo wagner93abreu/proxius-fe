@@ -6,13 +6,14 @@ import Titulo from "../../../components/Titulo";
 import styled, { css } from "styled-components";
 import Botao from "../../../components/Botao";
 import autenticaStore from "../../../stores/autentica.store";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { isAxiosError } from "axios";
 import http from "../../../http";
 import { GridRowId } from "@mui/x-data-grid";
 import IProduto, { UnidadeDuracaoAcesso } from "../../../types/IProduto";
 import Precificacao from "../../Precificacao";
 import { mostrarMensagem } from "../../../stores/mensagem.store";
+import { EditorDetalhesProduto } from "../../../components/DetalhesProduto";
 
 
 const BoxCustomizado = styled(Box)`
@@ -45,12 +46,6 @@ const campoStyles = css`
 `;
 
 const Campo = styled.input`${campoStyles}`;
-
-const AreaDetalhes = styled.textarea`
-    ${campoStyles}
-    margin-bottom: 4px;
-    resize: vertical;
-`;
 
 const CamposProduto = styled.fieldset`
     border: 0;
@@ -95,6 +90,7 @@ interface IProdutoPost {
     regras: string,
     active: boolean,
     videoUrl: string,
+    linkprodutoexterno: string,
     detalhes: string,
     duracaoAcessoQuantidade: number | null,
     duracaoAcessoUnidade: UnidadeDuracaoAcesso | null
@@ -107,6 +103,7 @@ interface IProdutoForm {
     regras: string;
     active: boolean;
     videoUrl: string;
+    linkprodutoexterno: string;
     detalhes: string;
     semExpiracao: boolean;
     duracaoAcessoQuantidade?: number;
@@ -120,6 +117,7 @@ const valoresIniciais: IProdutoForm = {
     regras: "",
     active: true,
     videoUrl: "",
+    linkprodutoexterno: "",
     detalhes: "",
     semExpiracao: true,
     duracaoAcessoQuantidade: undefined,
@@ -128,6 +126,7 @@ const valoresIniciais: IProdutoForm = {
 
 const limiteDetalhes = 60000;
 const limiteVideoUrl = 2048;
+const limiteLinkExterno = 2048;
 const limiteFoto = 5 * 1024 * 1024;
 const tiposFoto = ["image/jpeg", "image/png", "image/webp"];
 const hostsYouTube = ["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"];
@@ -163,6 +162,17 @@ function validarVideo(valor: string) {
     }
 }
 
+function validarLinkExterno(valor: string) {
+    const link = valor.trim();
+    if (!link) return true;
+    try {
+        const url = new URL(link);
+        return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password;
+    } catch {
+        return false;
+    }
+}
+
 function useUrlFoto(foto: Blob | null) {
     const [preview, setPreview] = useState<{ foto: Blob; url: string } | null>(null);
     useEffect(() => {
@@ -192,7 +202,7 @@ export default function ModalProduto({ open, handleClose, produtos, id, tipo }: 
     const urlFotoAtual = useUrlFoto(fotoAtual);
     const arquivoFoto = alteracaoFoto && alteracaoFoto !== "remover" ? alteracaoFoto.arquivo : null;
     const urlNovaFoto = useUrlFoto(arquivoFoto);
-    const {register, handleSubmit, reset, formState:{errors}, watch} = useForm<IProdutoForm>({
+    const {register, control, handleSubmit, reset, formState:{errors}, watch} = useForm<IProdutoForm>({
         defaultValues: valoresIniciais,
     });
     const semExpiracao = watch("semExpiracao");
@@ -237,6 +247,7 @@ export default function ModalProduto({ open, handleClose, produtos, id, tipo }: 
                 regras: produtoEditado.regras,
                 active: produtoEditado.active ?? true,
                 videoUrl: produtoEditado.videoUrl ?? "",
+                linkprodutoexterno: produtoEditado.linkprodutoexterno ?? "",
                 detalhes: produtoEditado.detalhes ?? "",
                 semExpiracao: produtoEditado.duracaoAcessoQuantidade == null && produtoEditado.duracaoAcessoUnidade == null,
                 duracaoAcessoQuantidade: produtoEditado.duracaoAcessoQuantidade ?? undefined,
@@ -301,6 +312,7 @@ export default function ModalProduto({ open, handleClose, produtos, id, tipo }: 
                     regras: data.regras,
                     active: data.active,
                     videoUrl: data.videoUrl.trim(),
+                    linkprodutoexterno: data.linkprodutoexterno.trim(),
                     detalhes: data.detalhes,
                     duracaoAcessoQuantidade: data.semExpiracao ? null : Number(data.duracaoAcessoQuantidade),
                     duracaoAcessoUnidade: data.semExpiracao || !data.duracaoAcessoUnidade
@@ -403,13 +415,36 @@ export default function ModalProduto({ open, handleClose, produtos, id, tipo }: 
                                 {errors.videoUrl?.message && <SpanErro id="produto-video-erro" role="alert">{errors.videoUrl.message}</SpanErro>}
                             </Grid>
                             <Grid item xs={12}>
-                                <Rotulo htmlFor="produto-detalhes">Detalhes (opcional)</Rotulo>
-                                <AreaDetalhes id="produto-detalhes" rows={6} maxLength={limiteDetalhes}
-                                    aria-describedby="produto-detalhes-ajuda"
-                                    {...register("detalhes", { maxLength: { value: limiteDetalhes, message: "Use até 60.000 caracteres." } })}
+                                <Rotulo htmlFor="produto-link-externo">Link externo do produto (opcional)</Rotulo>
+                                <Campo id="produto-link-externo" type="text" inputMode="url" maxLength={limiteLinkExterno}
+                                    aria-invalid={Boolean(errors.linkprodutoexterno)}
+                                    aria-describedby={errors.linkprodutoexterno ? "produto-link-externo-erro" : undefined}
+                                    {...register("linkprodutoexterno", {
+                                        maxLength: { value: limiteLinkExterno, message: "Use um link de até 2.048 caracteres." },
+                                        validate: valor => validarLinkExterno(valor) || "Informe um link HTTP/HTTPS válido.",
+                                    })}
                                 />
-                                <div id="produto-detalhes-ajuda">Texto simples, até 60.000 caracteres.</div>
-                                {errors.detalhes?.message && <div role="alert">{errors.detalhes.message}</div>}
+                                {errors.linkprodutoexterno?.message && <SpanErro id="produto-link-externo-erro" role="alert">{errors.linkprodutoexterno.message}</SpanErro>}
+                            </Grid>
+                            <Grid item xs={12}>
+                                <Rotulo as="span" id="produto-detalhes-rotulo">Detalhes (opcional)</Rotulo>
+                                <Controller
+                                    name="detalhes"
+                                    control={control}
+                                    rules={{ maxLength: { value: limiteDetalhes, message: "Use até 60.000 caracteres, incluindo a formatação." } }}
+                                    render={({ field }) => (
+                                        <EditorDetalhesProduto
+                                            value={field.value}
+                                            onChange={field.onChange}
+                                            onBlur={field.onBlur}
+                                            inputRef={field.ref}
+                                            disabled={salvando || idSalvo !== null}
+                                            invalid={Boolean(errors.detalhes)}
+                                        />
+                                    )}
+                                />
+                                <div id="produto-detalhes-ajuda">Até 60.000 caracteres, incluindo a formatação.</div>
+                                {errors.detalhes?.message && <div id="produto-detalhes-erro" role="alert">{errors.detalhes.message}</div>}
                             </Grid>
                             <Grid item xs={12} md={12}>
                                 <label>

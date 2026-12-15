@@ -11,7 +11,7 @@ jest.mock("../../http/sharepoint", () => ({ isSharePointEnabled: () => true }));
 jest.mock("../../http/bibliotecas", () => ({ isLibraryEnabled: () => true }));
 
 test.each([
-    ["Biblioteca RH sem Complicações", "Biblioteca do cliente 197"],
+    ["Biblioteca", "Biblioteca do cliente 197"],
     ["Arquivos Editáveis", "Arquivos do cliente 197"],
 ])("opens and closes %s from the mobile files shortcut", async (buttonName, content) => {
     render(
@@ -38,7 +38,7 @@ test("mobile legacy records can open the standard library without a customer edi
         cliforId={197} cardId={null} usuarioNome="Cliente" usuarioId={9} />);
     fireEvent.click(screen.getByRole("button", { name: "Pastas do cliente" }));
     const selection = await screen.findByRole("dialog");
-    fireEvent.click(within(selection).getByRole("button", { name: "Biblioteca RH sem Complicações" }));
+    fireEvent.click(within(selection).getByRole("button", { name: "Biblioteca" }));
     expect(open).toHaveBeenCalledWith(expect.stringContaining("rhsemcomplicacoes.sharepoint.com"), "_blank");
     expect(within(selection).getByRole("button", { name: "Arquivos Editáveis" })).toBeDisabled();
     expect(screen.queryByText("Arquivos do cliente 197")).not.toBeInTheDocument();

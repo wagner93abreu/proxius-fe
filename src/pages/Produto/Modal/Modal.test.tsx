@@ -88,7 +88,8 @@ test("loads and submits configured duration when editing a product", async () =>
     expect(screen.getByLabelText("Unidade da duração")).toHaveValue("DIA");
     expect(screen.getByRole("switch", { name: "Ativo" })).not.toBeChecked();
     expect(screen.getByLabelText("Link do vídeo no YouTube (opcional)")).toHaveValue(editado.videoUrl);
-    expect(screen.getByLabelText("Detalhes (opcional)")).toHaveValue(editado.detalhes);
+    expect(screen.getByRole("textbox", { name: "Detalhes (opcional)" })).toHaveTextContent("Linha 1Linha 2");
+    expect(screen.getByRole("textbox", { name: "Detalhes (opcional)" }).querySelector("br")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Link do vídeo no YouTube (opcional)"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
@@ -139,26 +140,59 @@ test.each([
     expect(mockedHttp.post).not.toHaveBeenCalled();
 });
 
-test("validates the details length and sends a supported video link trimmed", async () => {
+test("validates the saved details length, including formatting", async () => {
+    const editado = { ...produto, detalhes: "x".repeat(60001) };
+    render(<ModalProduto open handleClose={jest.fn()} produtos={[editado]} id={[4]} tipo="edita" />);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText("Use até 60.000 caracteres, incluindo a formatação.")).toBeInTheDocument();
+    expect(mockedHttp.put).not.toHaveBeenCalled();
+});
+
+test("saves formatted details from the visual editor", async () => {
+    Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] });
+    Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => document.body.getBoundingClientRect() });
+    try {
+        render(<ModalProduto open handleClose={jest.fn()} produtos={[]} id={[]} tipo="cadastra" />);
+        preencherCadastro();
+        const editor = screen.getByRole("textbox", { name: "Detalhes (opcional)" });
+        editor.focus();
+        fireEvent.paste(editor, {
+            clipboardData: {
+                types: ["text/plain"],
+                getData: (type: string) => type === "text/plain" ? "Conteúdo" : "",
+            },
+        });
+        const range = document.createRange();
+        range.selectNodeContents(editor.querySelector("p")!);
+        const selection = window.getSelection()!;
+        selection.removeAllRanges();
+        selection.addRange(range);
+        fireEvent(document, new Event("selectionchange"));
+        fireEvent.click(screen.getByRole("button", { name: "Negrito" }));
+        fireEvent.click(screen.getByRole("button", { name: "Cadastrar" }));
+
+        await waitFor(() => expect(mockedHttp.post).toHaveBeenCalledWith(
+            "produtos",
+            expect.objectContaining({ detalhes: "<!--proxius-detalhes-formatados:v1--><p><strong>Conteúdo</strong></p>" }),
+            expect.anything(),
+        ));
+    } finally {
+        Reflect.deleteProperty(Range.prototype, "getClientRects");
+        Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+    }
+});
+
+test("sends a supported video link trimmed", async () => {
     render(<ModalProduto open handleClose={jest.fn()} produtos={[]} id={[]} tipo="cadastra" />);
     preencherCadastro();
-    const detalhes = screen.getByLabelText("Detalhes (opcional)");
-    expect(detalhes).toHaveAttribute("maxlength", "60000");
-    fireEvent.change(detalhes, { target: { value: "x".repeat(60001) } });
     fireEvent.change(screen.getByLabelText("Link do vídeo no YouTube (opcional)"), {
         target: { value: "  https://m.youtube.com/shorts/AbCdEf_1234?feature=share  " },
     });
     const cadastrar = screen.getByRole("button", { name: "Cadastrar" });
     fireEvent.click(cadastrar);
-    expect(await screen.findByText("Use até 60.000 caracteres.")).toBeInTheDocument();
-    expect(mockedHttp.post).not.toHaveBeenCalled();
-
-    const texto = "<b>Texto simples</b>\n" + "x".repeat(150);
-    fireEvent.change(detalhes, { target: { value: texto } });
-    fireEvent.click(cadastrar);
     await waitFor(() => expect(mockedHttp.post).toHaveBeenCalledWith(
         "produtos",
-        expect.objectContaining({ detalhes: texto, videoUrl: "https://m.youtube.com/shorts/AbCdEf_1234?feature=share" }),
+        expect.objectContaining({ videoUrl: "https://m.youtube.com/shorts/AbCdEf_1234?feature=share" }),
         expect.anything(),
     ));
 });

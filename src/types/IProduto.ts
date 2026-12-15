@@ -21,6 +21,7 @@ export default interface IProduto {
     regras: string;
     active?: boolean;
     videoUrl?: string;
+    linkprodutoexterno?: string;
     detalhes?: string;
     fotoDisponivel?: boolean;
     duracaoAcessoQuantidade: number | null;

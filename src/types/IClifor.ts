@@ -21,10 +21,10 @@ export default interface IClifor {
     linkedinfotolink: string | null,
     linkDrive?: string | null,
     sharePointEmbeddedEnabled?: boolean,
+    acessoProdutosLiberadosEnabled?: boolean,
     clifor: string,
     idusuario: string | null,
     active: true,
     endereco: IEndereco;
   }
-
 

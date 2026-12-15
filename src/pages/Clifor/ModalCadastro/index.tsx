@@ -160,6 +160,7 @@ export default function ModalCadastro({ open, handleClose }: { open: boolean, ha
             id: idUser,
             active: true,
             sharePointEmbeddedEnabled: data.sharePointEmbeddedEnabled === true,
+            acessoProdutosLiberadosEnabled: data.acessoProdutosLiberadosEnabled === true,
             nomesocial: data.nomesocial,
             nomecomercial: data.nomecomercial,
             cpfcnpj: removeNotNumber(data.cpfcnpj),
@@ -242,6 +243,10 @@ export default function ModalCadastro({ open, handleClose }: { open: boolean, ha
                                 Desmarcado mantém os links do SharePoint padrão. Depende da disponibilidade global;
                                 desativar não exclui arquivos nem altera acessos a produtos.
                             </p>
+                            <Rotulo style={{ marginTop: 10 }}>
+                                <input type="checkbox" {...register('acessoProdutosLiberadosEnabled')} />
+                                {" "}Exibir componente de produtos liberados na área do cliente
+                            </Rotulo>
                         </Grid>
                         <Grid item xs={12} md={3}>
                             <Rotulo>Selecione um tipo</Rotulo>                                
